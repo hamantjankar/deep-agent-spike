@@ -7,6 +7,7 @@ from langchain.tools import ToolRuntime, tool
 from langchain_core.messages import HumanMessage, ToolMessage
 from langgraph.types import Command, interrupt
 
+import families
 import periods
 import sandbox
 import values
@@ -16,6 +17,7 @@ from stubs import AVAILABLE_MONTHS, load_data, overall_figure
 
 CATALOG = load_catalog()
 VALUES = values.load_values()
+FAMILIES = families.load_families()
 
 
 def _ok(**data) -> str:
@@ -81,6 +83,13 @@ def fields_on_sheet(sheet: str) -> str:
     if sheet not in CATALOG.sheets:
         return _errors(f"Unknown sheet {sheet!r}. Sheets: {CATALOG.sheets}.")
     return _ok(sheet=sheet, fields=[{k: f[k] for k in ("key", "label", "kind")} for f in CATALOG.on_sheet(sheet)])
+
+
+@tool
+def list_metric_families() -> str:
+    """The metric families: each topic (such as denials) with its sheet, measures, dimensions and default period.
+    Use it for a vague question ("how are denials doing?") to pick a sensible view without asking."""
+    return _ok(families=FAMILIES)
 
 
 # ---- Values and periods ---------------------------------------------------------------------------

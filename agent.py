@@ -1,4 +1,6 @@
 """Build the agent: one create_deep_agent call, the tools, and the CHESSA middleware."""
+from pathlib import Path
+
 from deepagents import (
     FilesystemMiddleware,
     GeneralPurposeSubagentProfile,
@@ -6,6 +8,7 @@ from deepagents import (
     create_deep_agent,
     register_harness_profile,
 )
+from deepagents.backends import CompositeBackend, FilesystemBackend, StateBackend
 from langchain.agents.middleware import ModelCallLimitMiddleware
 from langchain_aws import ChatBedrockConverse
 from langgraph.checkpoint.memory import InMemorySaver
@@ -19,6 +22,7 @@ from tools import (
     fields_on_sheet,
     find_fields,
     get_data,
+    list_metric_families,
     metric_by,
     open_export,
     resolve_period,
@@ -30,9 +34,11 @@ from tools import (
 
 MODEL_ID = "us.anthropic.claude-opus-5-5"
 REGION = "us-east-1"
+SKILLS_DIR = Path(__file__).with_name("skills")
 
 SYSTEM_PROMPT = """You are CHESSA, an assistant inside a healthcare revenue-cycle analytics app.
 Rules:
+- First, check the skill list. If the user's question matches a skill, your first call is read_file on that skill (limit=1000), and you follow it. This covers broad questions ("how are denials doing?") and "why" or "what does this mean" questions. Only when no skill matches, use list_metric_families to give a vague topic question a sensible view instead of asking.
 - Find fields with find_fields before using them. Use field keys, not labels, in set_view.
 - If find_fields marks a term ambiguous, ask the user which field they mean. If it finds nothing, ask or offer its suggestions.
 - "What does X mean?" is answered from describe_field.
@@ -50,12 +56,15 @@ Rules:
 - Greetings and out-of-scope messages need no tools: reply by calling answer.
 - Always end the turn by calling the answer tool. Plain text is never shown to the user."""
 
-# Turn off most of the harness: no subagents, no summarisation, no file tools.
+# Built-in tools the model must not see. read_file must stay: it loads skills.
+HIDDEN_TOOLS = frozenset({"ls", "write_file", "edit_file", "glob", "grep", "execute", "task"})
+
+# Turn off most of the harness: no subagents, no summarisation, no file tools but read_file.
 register_harness_profile(
     "amazon_bedrock",
     HarnessProfile(
         excluded_middleware={"SummarizationMiddleware"},
-        excluded_tools=frozenset({"ls", "read_file", "write_file", "edit_file", "glob", "grep", "execute", "task"}),
+        excluded_tools=HIDDEN_TOOLS,
         general_purpose_subagent=GeneralPurposeSubagentProfile(enabled=False),
     ),
 )
@@ -64,16 +73,23 @@ register_harness_profile(
 def build_agent(model=None):
     """model is for tests; by default it is Opus on Bedrock."""
     model = model or ChatBedrockConverse(model=MODEL_ID, region_name=REGION, max_tokens=4000)
+    # "/skills/..." is read from the skills folder on disk; anything else stays in the agent's memory.
+    backend = CompositeBackend(
+        default=StateBackend(),
+        routes={"/skills/": FilesystemBackend(root_dir=str(SKILLS_DIR), virtual_mode=True)},
+    )
     return create_deep_agent(
         model=model,
         system_prompt=SYSTEM_PROMPT,
         tools=[
-            find_fields, describe_field, fields_on_sheet,
+            find_fields, describe_field, fields_on_sheet, list_metric_families,
             search_values, resolve_period,
             set_view, set_filters, open_export, get_data, metric_by, run_python, answer,
         ],
+        skills=["/skills/"],
+        backend=backend,
         middleware=[
-            FilesystemMiddleware(tools=["read_file"]),  # replaces the built-in: read_file is for skills later
+            FilesystemMiddleware(backend=backend, tools=["read_file"]),  # replaces the built-in: read_file loads skills
             TurnReset(),
             AnswerGate(),
             ModelCallLimitMiddleware(run_limit=15),

@@ -32,6 +32,9 @@ PROMPTS = [
     # Phase 4: the pause, metric_by and run_python.
     ("t7", "What is the overall denial rate, and which payer group is highest?"),
     ("t7", "Show denied dollars by payer group and tell me each group's share of the total"),
+    # Phase 5: skills and metric families.
+    ("t8", "How are denials doing?"),
+    ("t9", "Why are some write-offs negative?"),
 ]
 
 only = sys.argv[1:]

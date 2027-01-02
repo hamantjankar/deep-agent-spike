@@ -1,0 +1,16 @@
+[
+  {
+    "name": "Denials",
+    "sheet": "Account Analysis",
+    "measures": ["denial_rate", "denied_dollars"],
+    "dimensions": ["payer_group", "facility", "service_month"],
+    "default_period": "latest 6 complete months"
+  },
+  {
+    "name": "Charges",
+    "sheet": "Charge Analysis",
+    "measures": ["gross_charges"],
+    "dimensions": ["facility", "payer_group", "service_month"],
+    "default_period": "latest 6 complete months"
+  }
+]
