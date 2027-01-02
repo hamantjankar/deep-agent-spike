@@ -16,6 +16,18 @@ PROMPTS = [
     ("t1", "What is my denial rate by payer group?"),
     ("t1", "Which payer group has the highest denied dollars?"),
     ("t2", "Show me a bar chart of Zzyzx by Facility"),
+    # Phase 2: catalog, values and periods.
+    ("t3", "What does Denial Rate mean?"),
+    ("t3", "What is my denial rate by payer?"),
+    ("t3", "Which Medicare values can I filter payer group on?"),
+    ("t3", "Which Facility 1 values can I filter on?"),
+    ("t3", "What months does 'last quarter' cover for service month?"),
+    ("t3", "What months would I get for December on service month?"),
+    # Phase 3: filters, periods on the screen, export.
+    ("t4", "Show denial rate by payer group for Medicaid last quarter"),
+    ("t4", "Export that"),
+    ("t5", "Show denied dollars by facility for Facility 1 and Facility 2"),
+    ("t6", "Export the data"),
 ]
 
 only = sys.argv[1:]

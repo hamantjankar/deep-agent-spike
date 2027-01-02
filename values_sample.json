@@ -1,0 +1,5 @@
+{
+  "payer_group": ["Medicare", "Medicare Managed Care", "Medicaid", "Commercial", "Self Pay"],
+  "payer_sub_group": ["Aetna", "Cigna", "United"],
+  "facility": ["Facility 1", "Facility 2", "Facility 3", "Facility 10"]
+}

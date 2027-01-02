@@ -1,0 +1,42 @@
+{
+  "denial_rate": {
+    "label": "Denial Rate", "type": "Measure", "subject_area": "Account Analysis, Remit Analysis",
+    "synonyms": ["claim denial rate", "denial %", "denial percentage", "percent denied"],
+    "definition": "Denied dollars divided by gross charges."
+  },
+  "denied_dollars": {
+    "label": "Denied Dollars", "type": "Measure", "subject_area": "Account Analysis, Remit Analysis",
+    "synonyms": ["denied amount", "denied $"],
+    "definition": "The dollar amount of charges that payers denied."
+  },
+  "gross_charges": {
+    "label": "Gross Charges", "type": "Measure", "subject_area": "Account Analysis, Charge Analysis",
+    "synonyms": ["charges", "total charges"],
+    "definition": "The full charge amount before any adjustments."
+  },
+  "payer_group": {
+    "label": "Primary Payer Group", "type": "Dimension", "subject_area": "Account Analysis, Charge Analysis, Remit Analysis",
+    "synonyms": ["payer group", "payer"],
+    "definition": "The broad group of the primary payer, such as Medicare or Commercial."
+  },
+  "payer_sub_group": {
+    "label": "Primary Payer Sub-group", "type": "Dimension", "subject_area": "Account Analysis, Charge Analysis, Remit Analysis",
+    "synonyms": ["payer subgroup", "payer"],
+    "definition": "A finer split inside the primary payer group."
+  },
+  "facility": {
+    "label": "Facility", "type": "Dimension", "subject_area": "Account Analysis, Charge Analysis, Remit Analysis",
+    "synonyms": ["facilities", "hospital"],
+    "definition": "The facility that provided the service."
+  },
+  "service_month": {
+    "label": "Service Month", "type": "Dimension", "subject_area": "Account Analysis, Charge Analysis",
+    "synonyms": ["service end month"],
+    "definition": "The month the service ended."
+  },
+  "835_post_month": {
+    "label": "835 Post Month", "type": "Dimension", "subject_area": "Account Analysis, Remit Analysis",
+    "synonyms": ["remit post month"],
+    "definition": "The month the payer's remittance (835) was posted."
+  }
+}

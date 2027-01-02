@@ -1,41 +1,22 @@
-"""Fake catalog and fake data, so phase 1 runs with no OpenMetadata and no RI.
+"""Fake data, so the skeleton runs with no RI. Phase 4 replaces it with real data."""
+from values import load_values
 
-Phase 2 replaces CATALOG with real lookups; phase 4 replaces `fake_rows` with real data.
-"""
-
-SHEETS = ("Denials", "Charges")
-
-CATALOG = {
-    "denial_rate": {"label": "Denial Rate", "kind": "measure", "sheets": ["Denials"],
-                    "synonyms": ["denial rate", "denials rate"]},
-    "denied_dollars": {"label": "Denied Dollars", "kind": "measure", "sheets": ["Denials"],
-                       "synonyms": ["denied dollars", "denied amount"]},
-    "gross_charges": {"label": "Gross Charges", "kind": "measure", "sheets": ["Charges"],
-                      "synonyms": ["gross charges", "charges"]},
-    "payer_group": {"label": "Primary Payer Group", "kind": "dimension", "sheets": ["Denials", "Charges"],
-                    "synonyms": ["payer group", "payer", "primary payer group"]},
-    "facility": {"label": "Facility", "kind": "dimension", "sheets": ["Denials", "Charges"],
-                 "synonyms": ["facility", "facilities"]},
-}
-
-_VALUES = {
-    "payer_group": ["Medicare", "Commercial", "Medicaid"],
-    "facility": ["Facility 1", "Facility 2", "Facility 3"],
-}
+# Months that "have data": Jan 2023 to Oct 2024.
+AVAILABLE_MONTHS = [y * 100 + m for y in (2023, 2024) for m in range(1, 13) if y * 100 + m <= 202410]
 
 _NUMBERS = {
-    "denial_rate": [12.84, 8.1, 15.37],
-    "denied_dollars": [1250000.5, 730000.0, 410250.75],
-    "gross_charges": [9800000.0, 7200000.0, 2600000.0],
+    "denial_rate": [12.84, 8.1, 15.37, 9.5, 11.2],
+    "denied_dollars": [1250000.5, 730000.0, 410250.75, 520000.0, 98000.25],
+    "gross_charges": [9800000.0, 7200000.0, 2600000.0, 4100000.0, 1500000.0],
 }
 
 
-def fake_rows(measures: list[str], dimension: str) -> list[dict]:
-    """One row per value of the dimension, with a fixed number per measure."""
-    rows = []
-    for i, value in enumerate(_VALUES[dimension]):
-        row = {dimension: value}
-        for measure in measures:
-            row[measure] = _NUMBERS[measure][i]
-        rows.append(row)
-    return rows
+def fake_rows(measures: list[str], dimension: str) -> list[dict] | None:
+    """One row per value of the dimension, with a fixed number per measure. None when there is no sample."""
+    values = load_values().get(dimension)
+    if not values:
+        return None
+    return [
+        {dimension: value, **{m: _NUMBERS[m][i % len(_NUMBERS[m])] for m in measures}}
+        for i, value in enumerate(values)
+    ]
