@@ -27,6 +27,8 @@ class ChessaState(DeepAgentState):
     values_seen: NotRequired[Annotated[list | None, PrivateStateAttr, _union]]
     # Months resolve_period returned this turn: [{"time_field", "months"}]. Only these can become a period.
     periods_seen: NotRequired[Annotated[list | None, PrivateStateAttr, _union]]
+    # The data get_data loaded: {"request", "columns", "rows"}. run_python and metric_by read it. Cleared each turn.
+    data: NotRequired[Annotated[dict | None, PrivateStateAttr]]
 
 
 @dataclass(frozen=True)
@@ -37,5 +39,7 @@ class TurnContext:
     app: str = "ri"
     page_name: str = ""
     has_screen_data: bool = False
+    # The data request that produced what is on screen. get_data("screen") runs it.
+    screen_request: dict | None = None
     # The user's date. Fixed here so demo answers do not change from day to day.
     user_date: str = "2024-11-15"

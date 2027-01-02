@@ -3,7 +3,7 @@
 The file has the shape of the app's data dictionary, keyed by field key:
     {"denial_rate": {"label": ..., "type": "Measure" | "Dimension", "subject_area": "Sheet A, Sheet B",
                      "synonyms": [...], "definition": "..."}}
-`synonyms` and `definition` are optional. By default the small fake `catalog_sample.json` is used.
+`synonyms`, `definition` and `additive` (false for a measure whose rows do not add up) are optional. By default the small fake `catalog_sample.json` is used.
 Point CATALOG_FILE at a real dictionary to run on real fields; never commit one.
 """
 import difflib
@@ -32,6 +32,8 @@ class Catalog:
                 "sheets": [s.strip() for s in entry.get("subject_area", "").split(",") if s.strip()],
                 "synonyms": entry.get("synonyms", []),
                 "definition": entry.get("definition"),
+                # False for a rate, an average or a distinct count: its rows do not add up.
+                "additive": entry.get("additive", True),
             }
             for name in {key, self.fields[key]["label"], *self.fields[key]["synonyms"]}:
                 self._names.setdefault(normalise(name), set()).add(key)

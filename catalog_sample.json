@@ -2,7 +2,8 @@
   "denial_rate": {
     "label": "Denial Rate", "type": "Measure", "subject_area": "Account Analysis, Remit Analysis",
     "synonyms": ["claim denial rate", "denial %", "denial percentage", "percent denied"],
-    "definition": "Denied dollars divided by gross charges."
+    "definition": "Denied dollars divided by gross charges.",
+    "additive": false
   },
   "denied_dollars": {
     "label": "Denied Dollars", "type": "Measure", "subject_area": "Account Analysis, Remit Analysis",

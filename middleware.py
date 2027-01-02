@@ -11,7 +11,7 @@ class TurnReset(AgentMiddleware):
     state_schema = ChessaState
 
     def before_agent(self, state, runtime):
-        return {"screen_draft": None, "answer": None, "values_seen": None, "periods_seen": None}
+        return {"screen_draft": None, "answer": None, "values_seen": None, "periods_seen": None, "data": None}
 
 
 class AnswerGate(AgentMiddleware):

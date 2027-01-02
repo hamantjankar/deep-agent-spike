@@ -6,7 +6,8 @@ import warnings
 # Pydantic warns when it serialises our TurnContext into the graph's context field. Harmless noise.
 warnings.filterwarnings("ignore", category=UserWarning, module="pydantic")
 
-from agent import build_agent, run_turn
+from agent import build_agent, resume_turn, run_turn
+from stubs import web_app_apply
 
 agent = build_agent()
 print("Tools the model has:", sorted(agent.nodes["tools"].bound.tools_by_name))
@@ -28,6 +29,9 @@ PROMPTS = [
     ("t4", "Export that"),
     ("t5", "Show denied dollars by facility for Facility 1 and Facility 2"),
     ("t6", "Export the data"),
+    # Phase 4: the pause, metric_by and run_python.
+    ("t7", "What is the overall denial rate, and which payer group is highest?"),
+    ("t7", "Show denied dollars by payer group and tell me each group's share of the total"),
 ]
 
 only = sys.argv[1:]
@@ -36,6 +40,9 @@ for thread, prompt in PROMPTS:
         continue
     print(f"\n=== [{thread}] {prompt}")
     event = run_turn(agent, prompt, thread)
+    while event["type"] == "pause":  # get_data paused: play the web app, which applies the screen and resumes
+        print("   PAUSED: the screen is sent to the web app:", json.dumps(event["screen"])[:110])
+        event = resume_turn(agent, thread, web_app_apply(event["screen"]))
     state = agent.get_state({"configurable": {"thread_id": thread}}).values
     # The tool calls of this turn only: after the last real human message.
     msgs = state["messages"]

@@ -137,17 +137,6 @@ def test_export_after_view_and_only_once():
 
 # ---- get_data
 
-def test_get_data_applies_filters_and_reports_them():
-    t = Turn()
-    t.call(tools.search_values, field="payer_group", text="Medicaid")
-    t.call(tools.resolve_period, time_field="service_month", period="last quarter")
-    t.call(tools.set_filters, filters={"payer_group": ["Medicaid"]}, time_field="service_month", months=[202407, 202408, 202409])
-    view(t)
-    r = t.call(tools.get_data, source="draft")
-    assert r["ok"] and [row["payer_group"] for row in r["rows"]] == ["Medicaid"]
-    assert r["applied"]["period"] == ["Jul 2024", "Aug 2024", "Sep 2024"]
-
-
 def test_get_data_needs_a_view_even_if_filters_are_staged():
     t = Turn()
     t.call(tools.search_values, field="payer_group", text="Medicare")
@@ -166,8 +155,6 @@ def test_get_data_must_be_alone_in_its_step():
     t.state["messages"] = [AIMessage(content="", tool_calls=calls)]
     r = t.call(tools.get_data, source="draft")
     assert not r["ok"] and "on its own" in r["errors"][0]
-    t.state["messages"] = [AIMessage(content="", tool_calls=calls[:1])]
-    assert t.call(tools.get_data, source="draft")["ok"]
 
 
 def test_parallel_writes_are_merged_not_lost():

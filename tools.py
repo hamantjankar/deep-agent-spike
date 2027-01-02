@@ -5,13 +5,14 @@ from typing import Literal
 
 from langchain.tools import ToolRuntime, tool
 from langchain_core.messages import HumanMessage, ToolMessage
-from langgraph.types import Command
+from langgraph.types import Command, interrupt
 
 import periods
+import sandbox
 import values
 from catalog import load_catalog, normalise
 from figures import unsupported_figures
-from stubs import AVAILABLE_MONTHS, fake_rows
+from stubs import AVAILABLE_MONTHS, load_data, overall_figure
 
 CATALOG = load_catalog()
 VALUES = values.load_values()
@@ -221,33 +222,94 @@ def open_export(runtime: ToolRuntime) -> Command | str:
     return _update(runtime, _ok(staged={"export": True}), screen_draft=draft)
 
 
+def _mismatch(request: dict, draft: dict) -> list[str]:
+    """Differences between the request the web app came back with and the screen that was staged."""
+    period = draft.get("period")
+    expected = {
+        "sheet": draft["sheet"],
+        "measures": draft["measures"],
+        "dimensions": draft["dimensions"],
+        "filters": draft.get("filters", {}),
+        "months": period["months"] if period else [],
+    }
+    return [
+        f"The screen changed while loading: {key} is {request.get(key)!r}, expected {want!r}."
+        for key, want in expected.items()
+        if request.get(key) != want
+    ]
+
+
 @tool
-def get_data(source: Literal["screen", "draft"], runtime: ToolRuntime) -> str:
-    """Load data for analysis. 'screen' is the data already on screen. 'draft' is the view staged with set_view.
-    Call it alone, after the view and filters are staged."""
+def get_data(source: Literal["screen", "draft"], runtime: ToolRuntime) -> Command | str:
+    """Load data for analysis. 'screen' is the data already on screen. 'draft' is the view staged with set_view:
+    the turn pauses until the app has applied it. Returns the columns, row count and filters applied, not the rows:
+    use run_python on DF to read numbers. Call it alone, after the view and filters are staged."""
     last = (runtime.state.get("messages") or [None])[-1]
     if len(getattr(last, "tool_calls", None) or []) > 1:
         return _errors("Call get_data on its own, after the view and filters are staged. Other calls ran in this step.")
     if source == "screen":
         if not runtime.context.has_screen_data:
             return _errors("No data is on screen. Stage a view with set_view, then call get_data with source 'draft'.")
-        return _errors("Screen data is not available yet.")
-    draft = runtime.state.get("screen_draft")
-    if not draft or "view" not in draft:
-        return _errors("No view is staged. Call set_view first.")
-    dimension = draft["dimensions"][0]
-    rows = fake_rows(draft["measures"], dimension)
-    if rows is None:
-        return _errors(f"No sample data for {dimension!r}. Try payer_group, payer_sub_group or facility.")
-    chosen = draft.get("filters", {}).get(dimension)
-    if chosen:
-        rows = [r for r in rows if r[dimension] in chosen]
-    period = draft.get("period")
-    applied = {
-        "filters": draft.get("filters", {}),
-        "period": [periods.label(m) for m in period["months"]] if period else None,
-    }
-    return _ok(columns=list(rows[0]) if rows else [], rows=rows, applied=applied)
+        request = runtime.context.screen_request
+        if request is None:
+            return _errors("The screen's data request was not sent with this message.")
+    else:
+        draft = runtime.state.get("screen_draft")
+        if not draft or "view" not in draft:
+            return _errors("No view is staged. Call set_view first.")
+        # The turn pauses here. The app applies the screen and resumes with its data request.
+        # On resume this tool runs again from its start, so everything above must be safe to repeat.
+        request = interrupt({"screen": draft})
+        if problems := _mismatch(request, draft):
+            return _errors(*problems)
+    data = load_data(request)
+    if data is None:
+        return _errors(f"No sample data for {request['dimensions'][0]!r}. Try payer_group, payer_sub_group or facility.")
+    months = request["months"]
+    content = _ok(
+        columns=data["columns"],
+        row_count=len(data["rows"]),
+        applied={"filters": request["filters"], "period": [periods.label(m) for m in months] if months else None},
+        note="Loaded as DF. Use run_python to read the numbers; use metric_by for rates.",
+    )
+    return _update(runtime, content, data={"request": request, **data})
+
+
+@tool
+def metric_by(metric: str, by: list[str], runtime: ToolRuntime) -> str:
+    """The app's own figure for a rate, an average or a distinct count, overall (by empty) or by a dimension of the
+    loaded data. Use it for a measure whose rows do not add up. Never add or average such rows yourself."""
+    data = runtime.state.get("data")
+    if not data:
+        return _errors("No data is loaded. Call get_data first.")
+    field = CATALOG.get(metric)
+    if field is None or field["kind"] != "measure":
+        return _errors(f"{metric!r} is not a measure key. Use a measure key from find_fields.")
+    if field["additive"]:
+        return _errors(f"{field['label']} adds up: sum its rows with run_python instead.")
+    if metric not in data["columns"]:
+        return _errors(f"{field['label']} is not in the loaded data. Stage a view that includes it.")
+    dimensions = data["request"]["dimensions"]
+    if by not in ([], dimensions):
+        return _errors(f"by must be empty or the loaded dimensions {dimensions}.")
+    result = {"metric": metric, "by": by, "overall": overall_figure(metric, data["request"])}
+    if by:
+        result["rows"] = [{by[0]: r[by[0]], metric: r[metric]} for r in data["rows"]]
+    return _ok(**result)
+
+
+@tool
+def run_python(code: str, runtime: ToolRuntime) -> str:
+    """Run pandas code on the loaded data, a DataFrame named DF (pd and np are ready). Only what you print() is
+    returned. Use it to read and compare numbers, sums, shares and top N. Only pandas, numpy and the standard
+    maths modules can be imported."""
+    data = runtime.state.get("data")
+    if not data:
+        return _errors("No data is loaded. Call get_data first.")
+    output, problems = sandbox.run(code, data["columns"], data["rows"])
+    if problems:
+        return _errors(*problems)
+    return _ok(output=output)
 
 
 # ---- Answer --------------------------------------------------------------------------------------
